@@ -3,10 +3,9 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import ChatBot from "../../core/ChatBot";
-import SendMoney, { type SpendAmountValues } from "./SendMoney";
+import SendMoney, { type SpendTransactionValues } from "./SendMoney";
 import { formatCurrency } from "../../helpers/format_currency";
 import { Button } from "@/components/ui/button";
 import ErrorBoundary from "../social/telegram/TelegramError";
@@ -30,6 +29,26 @@ export const useMediaQuery = (query: string) => {
   }, [query]);
 
   return matches;
+};
+
+const dashboardTransactionForms = {
+  transfer: {
+    name: "TransferForm",
+    prompt: "Complete your transfer details below.",
+  },
+  gift: { name: "GiftForm", prompt: "Complete your gift details below." },
+  claimGift: {
+    name: "ClaimGiftForm",
+    prompt: "Enter your payout details to claim the gift.",
+  },
+  request: {
+    name: "RequestPaymentForm",
+    prompt: "Complete your payment request details below.",
+  },
+  payRequest: {
+    name: "FulfillRequestForm",
+    prompt: "Choose how you want to pay the request.",
+  },
 };
 
 const formatRateUpdatedAt = (timestamp: number | string | null | undefined) => {
@@ -210,21 +229,22 @@ export default function Body() {
     return createPortal(launcher, document.body);
   };
 
-  const openTransferWithAmount = ({
-    amount,
-    estimation,
-  }: SpendAmountValues) => {
-    const formId = `home-transfer-${Date.now()}`;
+  const openDashboardTransaction = (values: SpendTransactionValues) => {
+    const { transactionType, ...formValues } = values;
+    const form = dashboardTransactionForms[transactionType];
+    const formId = `home-${transactionType}-${Date.now()}`;
+    const initialValues =
+      values.transactionType === "request" ? { amount: values.amount } : formValues;
 
     useChatStore.getState().addMessages([
       {
         type: "incoming",
-        content: <span>Complete your transfer details below.</span>,
+        content: <span>{form.prompt}</span>,
         intent: {
           kind: "component",
-          name: "TransferForm",
+          name: form.name,
           props: {
-            initialValues: { amount, estimation },
+            initialValues,
             formId,
           },
           persist: true,
@@ -302,22 +322,15 @@ export default function Body() {
           </p>
         )}
 
-        <div className="mb-5 mt-4 flex w-full flex-col items-center gap-2 px-2">
+        <div className="mb-5 mt-4 flex w-full justify-center px-2">
           {isClient ? (
-            <SendMoney onSubmit={openTransferWithAmount} />
+            <SendMoney onSubmit={openDashboardTransaction} />
           ) : (
-            <div className="h-11 w-full max-w-[21rem] animate-pulse rounded-full bg-white/70" />
+            <div aria-hidden="true" className="w-full max-w-[21rem] animate-pulse space-y-2">
+              <div className="h-10 rounded-full bg-white/70" />
+              <div className="h-11 rounded-full bg-white/70" />
+            </div>
           )}
-          <Button
-            asChild
-            size="sm"
-            className="h-9 gap-1.5 rounded-full bg-blue-600 font-semibold text-white hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-          >
-            <a href="https://www.2settle.io/global-app">
-              Switch to Global App
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </Button>
         </div>
 
         <div className="text-center bg-white font-Poppins  text-black  px-8 py-2 rounded-full shadow-lg mb-6 border-2 border-white">
